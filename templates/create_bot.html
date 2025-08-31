@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Create Bot - Claude Bot Manager{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header">
+                <h3><i class="fas fa-plus me-2"></i>Create New Bot</h3>
+                <p class="mb-0 text-muted">Create a new Claude-powered bot with custom system prompt and secrets</p>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.name.label(class="form-label") }}
+                        {{ form.name(class="form-control") }}
+                        {% if form.name.errors %}
+                            <div class="text-danger small">
+                                {% for error in form.name.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">Choose a memorable name for your bot</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.description.label(class="form-label") }}
+                        {{ form.description(class="form-control") }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small">
+                                {% for error in form.description.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">Optional description of what this bot does</div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        {{ form.system_prompt.label(class="form-label") }}
+                        {{ form.system_prompt(class="form-control font-monospace") }}
+                        {% if form.system_prompt.errors %}
+                            <div class="text-danger small">
+                                {% for error in form.system_prompt.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">
+                            Define your bot's personality and capabilities. This prompt will be sent to Claude with every conversation.
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Next Steps:</strong> After creating your bot, you can add secrets (API keys, database URLs, etc.) 
+                        that will be securely encrypted and available to your bot during conversations.
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>Create Bot
+                        </button>
+                        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Example System Prompts -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5><i class="fas fa-lightbulb me-2"></i>Example System Prompts</h5>
+            </div>
+            <div class="card-body">
+                <div class="accordion" id="examplesAccordion">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#example1">
+                                📝 Code Review Assistant
+                            </button>
+                        </h2>
+                        <div id="example1" class="accordion-collapse collapse" data-bs-parent="#examplesAccordion">
+                            <div class="accordion-body">
+                                <code class="small">
+                                    You are an expert code reviewer. Analyze code for best practices, potential bugs, security issues, and performance optimizations. Provide specific, actionable feedback with examples when possible.
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#example2">
+                                🛠️ DevOps Assistant
+                            </button>
+                        </h2>
+                        <div id="example2" class="accordion-collapse collapse" data-bs-parent="#examplesAccordion">
+                            <div class="accordion-body">
+                                <code class="small">
+                                    You are a DevOps expert specializing in CI/CD, containerization, and cloud infrastructure. Help with Docker, Kubernetes, GitHub Actions, and deployment strategies. Always prioritize security and best practices.
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#example3">
+                                📊 Data Analysis Assistant
+                            </button>
+                        </h2>
+                        <div id="example3" class="accordion-collapse collapse" data-bs-parent="#examplesAccordion">
+                            <div class="accordion-body">
+                                <code class="small">
+                                    You are a data scientist and analyst. Help with data analysis, visualization, statistical modeling, and machine learning. Provide Python code examples using pandas, numpy, matplotlib, and scikit-learn when appropriate.
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

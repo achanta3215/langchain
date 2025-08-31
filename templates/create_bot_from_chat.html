@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Create Bot from Conversation - Claude Bot Manager{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>
+                <i class="fas fa-robot me-2 text-success"></i>
+                Create Bot from Conversation
+            </h2>
+            <a href="{{ url_for('chat_interface', bot_id=current_bot.id, session_id=chat_session.id) }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i>Back to Chat
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h5><i class="fas fa-magic me-2"></i>AI-Generated Bot Configuration</h5>
+                <p class="mb-0 small">Based on analysis of your conversation with {{ current_bot.name }}</p>
+            </div>
+            <div class="card-body">
+                {% if analysis %}
+                <div class="alert alert-info mb-4">
+                    <i class="fas fa-chart-line me-2"></i>
+                    <strong>Conversation Analysis:</strong>
+                    {{ analysis.conversation_analysis.message_count }} messages analyzed, 
+                    {{ analysis.conversation_analysis.user_messages }} user interactions, 
+                    complexity level: {{ analysis.conversation_analysis.complexity_level }}
+                </div>
+                {% endif %}
+                
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.name.label(class="form-label") }}
+                        {{ form.name(class="form-control") }}
+                        {% if form.name.errors %}
+                            <div class="text-danger small">
+                                {% for error in form.name.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">
+                            <i class="fas fa-magic me-1"></i>AI-suggested name based on conversation patterns
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.description.label(class="form-label") }}
+                        {{ form.description(class="form-control") }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small">
+                                {% for error in form.description.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">
+                            <i class="fas fa-magic me-1"></i>AI-generated description of bot capabilities
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.system_prompt.label(class="form-label") }}
+                        {{ form.system_prompt(class="form-control font-monospace") }}
+                        {% if form.system_prompt.errors %}
+                            <div class="text-danger small">
+                                {% for error in form.system_prompt.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">
+                            <i class="fas fa-magic me-1"></i>System prompt extracted from conversation behavior analysis
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        {{ form.suggested_secrets.label(class="form-label") }}
+                        {{ form.suggested_secrets(class="form-control font-monospace") }}
+                        {% if form.suggested_secrets.errors %}
+                            <div class="text-danger small">
+                                {% for error in form.suggested_secrets.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">
+                            <i class="fas fa-magic me-1"></i>AI-identified secrets that may be needed. Edit placeholders with real values or remove if not needed.
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-robot me-2"></i>Create AI Bot
+                        </button>
+                        <a href="{{ url_for('chat_interface', bot_id=current_bot.id, session_id=chat_session.id) }}" 
+                           class="btn btn-outline-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Conversation Source -->
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6><i class="fas fa-comments me-2"></i>Source Conversation</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <strong>Session:</strong> {{ chat_session.id[:8] }}
+                </div>
+                <div class="mb-2">
+                    <strong>Original Bot:</strong> {{ current_bot.name }}
+                </div>
+                <div class="mb-2">
+                    <strong>Messages:</strong> {{ chat_session.get_messages()|length }}
+                </div>
+                <div class="mb-3">
+                    <strong>Created:</strong> {{ chat_session.created_at.strftime('%Y-%m-%d %H:%M') }}
+                </div>
+                
+                <a href="{{ url_for('chat_interface', bot_id=current_bot.id, session_id=chat_session.id) }}" 
+                   class="btn btn-outline-primary btn-sm w-100">
+                    <i class="fas fa-eye me-1"></i>View Full Conversation
+                </a>
+            </div>
+        </div>
+        
+        {% if analysis %}
+        <!-- AI Analysis Results -->
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h6><i class="fas fa-brain me-2"></i>AI Analysis Results</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong class="small">Topics Identified:</strong>
+                    <div class="mt-1">
+                        {% for topic in analysis.conversation_analysis.topics_covered %}
+                            <span class="badge bg-primary me-1">{{ topic }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <strong class="small">Complexity Level:</strong>
+                    <div class="mt-1">
+                        {% set complexity = analysis.conversation_analysis.complexity_level %}
+                        {% if complexity == 'beginner' %}
+                            <span class="badge bg-success">{{ complexity|title }}</span>
+                        {% elif complexity == 'intermediate' %}
+                            <span class="badge bg-warning">{{ complexity|title }}</span>
+                        {% elif complexity == 'advanced' %}
+                            <span class="badge bg-info">{{ complexity|title }}</span>
+                        {% else %}
+                            <span class="badge bg-danger">{{ complexity|title }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                {% if analysis.suggested_secrets %}
+                <div class="mb-3">
+                    <strong class="small">Secrets Detected:</strong>
+                    <div class="mt-1">
+                        {% for secret in analysis.suggested_secrets %}
+                            <div class="small mb-1">
+                                <code>{{ secret.name }}</code>
+                                {% if secret.required %}
+                                    <span class="badge bg-danger badge-sm">Required</span>
+                                {% else %}
+                                    <span class="badge bg-secondary badge-sm">Optional</span>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- How It Works -->
+        <div class="card shadow">
+            <div class="card-header">
+                <h6><i class="fas fa-info-circle me-2"></i>How This Works</h6>
+            </div>
+            <div class="card-body small">
+                <ol class="mb-0">
+                    <li class="mb-2">AI analyzes your conversation patterns and assistant responses</li>
+                    <li class="mb-2">Extracts optimal system prompt based on demonstrated behavior</li>
+                    <li class="mb-2">Identifies potential secrets needed for similar tasks</li>
+                    <li class="mb-2">Generates metadata like bot name and capabilities</li>
+                    <li class="mb-0">Creates a new specialized bot ready for deployment</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Claude Bot Manager{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="fas fa-robot me-2"></i>Bot Dashboard</h1>
+            <a href="{{ url_for('create_bot') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Create New Bot
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    {% if bots %}
+        {% for bot in bots %}
+        <div class="col-md-6 col-lg-4 mb-4">
+            <div class="card bot-card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-robot me-2 text-primary"></i>{{ bot.name }}
+                    </h5>
+                    <p class="card-text text-muted">{{ bot.description or 'No description provided' }}</p>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">
+                            <i class="fas fa-calendar me-1"></i>
+                            Created: {{ bot.created_at.strftime('%Y-%m-%d') }}
+                        </small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">
+                            <i class="fas fa-key me-1"></i>
+                            Secrets: {{ bot.get_secrets()|length }} configured
+                        </small>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent">
+                    <div class="btn-group w-100" role="group">
+                        <a href="{{ url_for('chat_interface', bot_id=bot.id) }}" 
+                           class="btn btn-success btn-sm">
+                            <i class="fas fa-comments me-1"></i>Chat
+                        </a>
+                        <a href="{{ url_for('bot_detail', bot_id=bot.id) }}" 
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-cog me-1"></i>Manage
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-robot fa-3x text-muted mb-3"></i>
+                <h3 class="text-muted">No bots created yet</h3>
+                <p class="text-muted">Create your first Claude-powered bot to get started!</p>
+                <a href="{{ url_for('create_bot') }}" class="btn btn-primary btn-lg">
+                    <i class="fas fa-plus me-2"></i>Create Your First Bot
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+{% if bots %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar me-2"></i>Quick Stats</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <h4 class="text-primary">{{ bots|length }}</h4>
+                        <p class="text-muted">Total Bots</p>
+                    </div>
+                    <div class="col-md-3">
+                        <h4 class="text-success">
+                        {% set configured_bots = 0 %}
+                        {% for bot in bots %}
+                            {% if bot.get_secrets() %}
+                                {% set configured_bots = configured_bots + 1 %}
+                            {% endif %}
+                        {% endfor %}
+                        {{ configured_bots }}
+                        </h4>
+                        <p class="text-muted">Configured Bots</p>
+                    </div>
+                    <div class="col-md-3">
+                        <h4 class="text-info">{{ bots|length }}</h4>
+                        <p class="text-muted">Active Bots</p>
+                    </div>
+                    <div class="col-md-3">
+                        <h4 class="text-warning">Fixed Cost</h4>
+                        <p class="text-muted">Claude CLI Billing</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Chat with {{ bot.name }} - Claude Bot Manager{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2>
+                <i class="fas fa-comments me-2 text-success"></i>
+                Chat with {{ bot.name }}
+            </h2>
+            <div>
+                <a href="{{ url_for('bot_detail', bot_id=bot.id) }}" class="btn btn-outline-secondary btn-sm me-2">
+                    <i class="fas fa-cog me-1"></i>Settings
+                </a>
+                <a href="{{ url_for('chat_interface', bot_id=bot.id) }}" class="btn btn-primary btn-sm">
+                    <i class="fas fa-plus me-1"></i>New Chat
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Chat Interface -->
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <i class="fas fa-robot me-2"></i>{{ bot.name }}
+                        <small class="ms-2 opacity-75">Powered by Claude CLI</small>
+                    </div>
+                    <div>
+                        <span class="badge bg-light text-dark">Session: {{ chat_session.id[:8] }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="chat-container" class="chat-container">
+                <div id="messages">
+                    {% for message in chat_session.get_messages() %}
+                        <div class="message-{{ message.role }}">
+                            <strong>{{ message.role|title }}:</strong> {{ message.content }}
+                            <div class="small text-muted mt-1">{{ message.timestamp }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div id="typing-indicator" class="message-assistant" style="display: none;">
+                    <i class="fas fa-spinner fa-spin me-2"></i>{{ bot.name }} is thinking...
+                </div>
+            </div>
+            
+            <div class="card-footer">
+                <form id="chat-form" class="d-flex">
+                    {{ form.hidden_tag() }}
+                    <div class="flex-grow-1 me-2">
+                        {{ form.message(class="form-control", id="message-input", placeholder="Type your message...") }}
+                    </div>
+                    <button type="submit" class="btn btn-success" id="send-btn">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Bot Info Sidebar -->
+        <div class="card shadow">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle me-2"></i>Bot Information</h5>
+            </div>
+            <div class="card-body">
+                <h6 class="card-title">{{ bot.name }}</h6>
+                <p class="card-text small text-muted">{{ bot.description or 'No description provided' }}</p>
+                
+                <div class="mb-3">
+                    <strong class="small">System Prompt Preview:</strong>
+                    <div class="bg-light p-2 rounded small font-monospace" style="max-height: 100px; overflow-y: auto;">
+                        {{ bot.system_prompt[:200] }}{% if bot.system_prompt|length > 200 %}...{% endif %}
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <strong class="small">Secrets Configured:</strong>
+                    <div class="small">
+                        {% set secrets = bot.get_secrets() %}
+                        {% if secrets %}
+                            {% for key in secrets.keys() %}
+                                <span class="badge bg-secondary me-1">{{ key }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-muted">No secrets configured</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('bot_detail', bot_id=bot.id) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-cog me-1"></i>Manage Bot
+                    </a>
+                    <a href="{{ url_for('manage_secrets', bot_id=bot.id) }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-key me-1"></i>Manage Secrets
+                    </a>
+                    <a href="{{ url_for('create_bot_from_chat', session_id=chat_session.id) }}" 
+                       class="btn btn-success btn-sm">
+                        <i class="fas fa-magic me-1"></i>Create Bot from Chat
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card shadow mt-3">
+            <div class="card-header">
+                <h6><i class="fas fa-bolt me-2"></i>Quick Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-info btn-sm" onclick="insertQuickMessage('Explain this code:')">
+                        📝 Code Explanation
+                    </button>
+                    <button class="btn btn-outline-info btn-sm" onclick="insertQuickMessage('Review this for best practices:')">
+                        🔍 Code Review
+                    </button>
+                    <button class="btn btn-outline-info btn-sm" onclick="insertQuickMessage('Help me debug this error:')">
+                        🐛 Debug Help
+                    </button>
+                    <button class="btn btn-outline-info btn-sm" onclick="insertQuickMessage('Summarize this:')">
+                        📋 Summarize
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('chat-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const messageInput = document.getElementById('message-input');
+    const sendBtn = document.getElementById('send-btn');
+    const messagesContainer = document.getElementById('messages');
+    const typingIndicator = document.getElementById('typing-indicator');
+    const chatContainer = document.getElementById('chat-container');
+    
+    const message = messageInput.value.trim();
+    if (!message) return;
+    
+    // Add user message to chat
+    const userMessageDiv = document.createElement('div');
+    userMessageDiv.className = 'message-user';
+    userMessageDiv.innerHTML = `<strong>User:</strong> ${message}<div class="small text-white-50 mt-1">${new Date().toLocaleString()}</div>`;
+    messagesContainer.appendChild(userMessageDiv);
+    
+    // Clear input and show typing indicator
+    messageInput.value = '';
+    sendBtn.disabled = true;
+    typingIndicator.style.display = 'block';
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+    
+    try {
+        const response = await fetch(`/api/chat/{{ bot.id }}/{{ chat_session.id }}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ message: message })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            // Add bot response to chat
+            const botMessageDiv = document.createElement('div');
+            botMessageDiv.className = 'message-assistant';
+            botMessageDiv.innerHTML = `<strong>Assistant:</strong> ${data.response}<div class="small text-muted mt-1">${new Date(data.timestamp).toLocaleString()}</div>`;
+            messagesContainer.appendChild(botMessageDiv);
+        } else {
+            // Show error
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'message-assistant text-danger';
+            errorDiv.innerHTML = `<strong>Error:</strong> ${data.error}`;
+            messagesContainer.appendChild(errorDiv);
+        }
+    } catch (error) {
+        // Show network error
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'message-assistant text-danger';
+        errorDiv.innerHTML = `<strong>Error:</strong> Network error. Please try again.`;
+        messagesContainer.appendChild(errorDiv);
+    } finally {
+        // Hide typing indicator and re-enable button
+        typingIndicator.style.display = 'none';
+        sendBtn.disabled = false;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        messageInput.focus();
+    }
+});
+
+// Auto-focus message input
+document.getElementById('message-input').focus();
+
+// Handle Enter key (without Shift) for form submission
+document.getElementById('message-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById('chat-form').dispatchEvent(new Event('submit'));
+    }
+});
+
+// Quick message insertion
+function insertQuickMessage(text) {
+    document.getElementById('message-input').value = text + ' ';
+    document.getElementById('message-input').focus();
+}
+
+// Auto-scroll to bottom on page load
+document.getElementById('chat-container').scrollTop = document.getElementById('chat-container').scrollHeight;
+</script>
+{% endblock %}

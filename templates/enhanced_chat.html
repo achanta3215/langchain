@@ -1,0 +1,545 @@
+{% extends "base.html" %}
+
+{% block title %}Enhanced Chat with {{ bot.name }} - Claude Bot Manager{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2>
+                <i class="fas fa-rocket me-2 text-success"></i>
+                Enhanced Chat with {{ bot.name }}
+            </h2>
+            <div>
+                <button class="btn btn-outline-info btn-sm me-2" onclick="toggleTodos()">
+                    <i class="fas fa-tasks me-1"></i>View Todos
+                </button>
+                <button class="btn btn-outline-warning btn-sm me-2" onclick="toggleToolUsage()">
+                    <i class="fas fa-tools me-1"></i>Tool Usage
+                </button>
+                <a href="{{ url_for('bot_detail', bot_id=bot.id) }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-cog me-1"></i>Settings
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Enhanced Chat Interface -->
+        <div class="card shadow">
+            <div class="card-header bg-gradient" style="background: linear-gradient(45deg, #28a745, #20c997);">
+                <div class="d-flex justify-content-between align-items-center text-white">
+                    <div>
+                        <i class="fas fa-robot me-2"></i>{{ bot.name }}
+                        <small class="ms-2 opacity-75">Enhanced with Full Tool Access</small>
+                    </div>
+                    <div>
+                        <span class="badge bg-light text-dark me-2">Session: {{ chat_session.id[:8] }}</span>
+                        <span class="badge bg-warning text-dark" id="streaming-status">Ready</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="chat-container" class="chat-container" style="height: 500px;">
+                <div id="messages">
+                    {% for message in chat_session.get_messages() %}
+                        <div class="message-{{ message.role }}">
+                            <strong>{{ message.role|title }}:</strong> {{ message.content }}
+                            <div class="small text-muted mt-1">{{ message.timestamp }}</div>
+                            {% if message.metadata %}
+                                <div class="small text-info mt-1">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Metadata: {{ message.metadata|tojsonpretty }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- Real-time streaming indicators -->
+                <div id="streaming-indicators" style="display: none;">
+                    <div id="typing-indicator" class="message-assistant" style="display: none;">
+                        <i class="fas fa-spinner fa-spin me-2"></i>{{ bot.name }} is thinking...
+                    </div>
+                    
+                    <div id="tool-indicator" class="message-assistant border-warning" style="display: none;">
+                        <i class="fas fa-tools fa-spin me-2 text-warning"></i>
+                        <span id="tool-name">Using tool...</span>
+                    </div>
+                    
+                    <div id="todo-indicator" class="message-assistant border-info" style="display: none;">
+                        <i class="fas fa-tasks fa-pulse me-2 text-info"></i>
+                        <span id="todo-status">Managing todos...</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-footer">
+                <form id="enhanced-chat-form" class="d-flex">
+                    {{ form.hidden_tag() }}
+                    <div class="flex-grow-1 me-2">
+                        {{ form.message(class="form-control", id="message-input", placeholder="Ask anything - Claude has full tool access...") }}
+                    </div>
+                    <button type="submit" class="btn btn-success" id="send-btn">
+                        <i class="fas fa-rocket"></i>
+                    </button>
+                </form>
+                <div class="small text-muted mt-1">
+                    <i class="fas fa-magic me-1"></i>Enhanced mode: TodoWrite, file operations, terminal access, and more
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Bot Info -->
+        <div class="card shadow mb-3">
+            <div class="card-header">
+                <h6><i class="fas fa-info-circle me-2"></i>Enhanced Chat Features</h6>
+            </div>
+            <div class="card-body small">
+                <div class="row text-center mb-3">
+                    <div class="col-6">
+                        <i class="fas fa-stream fa-2x text-primary mb-2"></i>
+                        <div class="fw-bold">Streaming</div>
+                        <div class="text-muted">Real-time responses</div>
+                    </div>
+                    <div class="col-6">
+                        <i class="fas fa-tools fa-2x text-success mb-2"></i>
+                        <div class="fw-bold">Full Tools</div>
+                        <div class="text-muted">Complete access</div>
+                    </div>
+                </div>
+                
+                <div class="mb-2">
+                    <strong>Available Tools:</strong>
+                </div>
+                <div class="mb-2">
+                    <span class="badge bg-primary me-1">Read</span>
+                    <span class="badge bg-primary me-1">Write</span>
+                    <span class="badge bg-primary me-1">Edit</span>
+                    <span class="badge bg-success me-1">Bash</span>
+                    <span class="badge bg-info me-1">Grep</span>
+                    <span class="badge bg-info me-1">Glob</span>
+                    <span class="badge bg-warning me-1">TodoWrite</span>
+                    <span class="badge bg-danger me-1">Task</span>
+                </div>
+                
+                {% set secrets = bot.get_secrets() %}
+                {% if secrets %}
+                <div class="mb-2">
+                    <strong>Available Secrets:</strong>
+                </div>
+                <div>
+                    {% for key in secrets.keys() %}
+                        <span class="badge bg-secondary me-1">{{ key }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Todos Panel -->
+        <div class="card shadow mb-3" id="todos-panel" style="display: none;">
+            <div class="card-header">
+                <h6><i class="fas fa-tasks me-2"></i>Current Todos</h6>
+            </div>
+            <div class="card-body" id="todos-content">
+                <div class="text-muted">No todos yet. Ask Claude to work on a complex task!</div>
+            </div>
+        </div>
+        
+        <!-- Tool Usage Panel -->
+        <div class="card shadow mb-3" id="tool-usage-panel" style="display: none;">
+            <div class="card-header">
+                <h6><i class="fas fa-tools me-2"></i>Tool Usage Statistics</h6>
+            </div>
+            <div class="card-body" id="tool-usage-content">
+                <div class="text-muted">No tools used yet.</div>
+            </div>
+        </div>
+        
+        <!-- Quick Complex Tasks -->
+        <div class="card shadow">
+            <div class="card-header">
+                <h6><i class="fas fa-lightning-bolt me-2"></i>Complex Task Examples</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary btn-sm" onclick="insertComplexTask('Analyze this codebase structure and create a detailed README')">
+                        📊 Codebase Analysis
+                    </button>
+                    <button class="btn btn-outline-success btn-sm" onclick="insertComplexTask('Set up a complete CI/CD pipeline with testing and deployment')">
+                        🚀 CI/CD Setup
+                    </button>
+                    <button class="btn btn-outline-info btn-sm" onclick="insertComplexTask('Refactor this code for better performance and maintainability')">
+                        🔧 Code Refactoring
+                    </button>
+                    <button class="btn btn-outline-warning btn-sm" onclick="insertComplexTask('Debug this application and fix all issues found')">
+                        🐛 Debug & Fix
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm" onclick="insertComplexTask('Create comprehensive tests for this project with full coverage')">
+                        🧪 Test Suite
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let eventSource = null;
+let currentMessage = '';
+
+// Enhanced chat form handler
+document.getElementById('enhanced-chat-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const messageInput = document.getElementById('message-input');
+    const sendBtn = document.getElementById('send-btn');
+    const message = messageInput.value.trim();
+    
+    if (!message) return;
+    
+    // Add user message to chat immediately
+    addMessageToChat('user', message);
+    
+    // Clear input and disable button
+    messageInput.value = '';
+    sendBtn.disabled = true;
+    
+    // Update streaming status
+    updateStreamingStatus('Connecting...', 'warning');
+    
+    // Start Server-Sent Events stream
+    startStreaming(message);
+});
+
+function startStreaming(message) {
+    if (eventSource) {
+        eventSource.close();
+    }
+    
+    const sessionId = '{{ chat_session.id }}';
+    const url = `/api/enhanced-chat/${sessionId}/stream?message=${encodeURIComponent(message)}`;
+    
+    eventSource = new EventSource(url);
+    
+    eventSource.onopen = function() {
+        updateStreamingStatus('Streaming...', 'success');
+        showIndicator('typing');
+    };
+    
+    eventSource.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+        handleStreamChunk(data);
+    };
+    
+    eventSource.onerror = function() {
+        updateStreamingStatus('Error', 'danger');
+        hideAllIndicators();
+        document.getElementById('send-btn').disabled = false;
+        eventSource.close();
+    };
+}
+
+function handleStreamChunk(data) {
+    switch (data.type) {
+        case 'text':
+            currentMessage += data.content;
+            updateAssistantMessage(currentMessage);
+            break;
+            
+        case 'tool_start':
+            showIndicator('tool', data.content);
+            break;
+            
+        case 'tool_result':
+            hideIndicator('tool');
+            if (data.metadata) {
+                addToolUsageIndicator(data.metadata.tool_name, data.metadata.success, data.metadata.duration_ms);
+            }
+            break;
+            
+        case 'todo_update':
+            showIndicator('todo', data.content);
+            updateTodos(data.todos);
+            setTimeout(() => hideIndicator('todo'), 2000);
+            break;
+            
+        case 'complete':
+            finalizeAssistantMessage();
+            updateStreamingStatus('Ready', 'primary');
+            hideAllIndicators();
+            document.getElementById('send-btn').disabled = false;
+            eventSource.close();
+            refreshTodos();
+            refreshToolUsage();
+            break;
+            
+        case 'error':
+            addMessageToChat('error', `Error: ${data.content}`);
+            updateStreamingStatus('Error', 'danger');
+            hideAllIndicators();
+            document.getElementById('send-btn').disabled = false;
+            eventSource.close();
+            break;
+    }
+}
+
+function addMessageToChat(role, content) {
+    const messagesContainer = document.getElementById('messages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message-${role}`;
+    
+    let roleDisplay = role === 'error' ? 'Error' : role.charAt(0).toUpperCase() + role.slice(1);
+    
+    messageDiv.innerHTML = `
+        <strong>${roleDisplay}:</strong> ${content}
+        <div class="small text-muted mt-1">${new Date().toLocaleString()}</div>
+    `;
+    
+    messagesContainer.appendChild(messageDiv);
+    scrollToBottom();
+}
+
+function updateAssistantMessage(content) {
+    let assistantDiv = document.getElementById('current-assistant-message');
+    
+    if (!assistantDiv) {
+        assistantDiv = document.createElement('div');
+        assistantDiv.id = 'current-assistant-message';
+        assistantDiv.className = 'message-assistant';
+        document.getElementById('messages').appendChild(assistantDiv);
+    }
+    
+    assistantDiv.innerHTML = `
+        <strong>Assistant:</strong> ${content}
+        <div class="small text-muted mt-1">${new Date().toLocaleString()}</div>
+    `;
+    
+    scrollToBottom();
+}
+
+function finalizeAssistantMessage() {
+    const assistantDiv = document.getElementById('current-assistant-message');
+    if (assistantDiv) {
+        assistantDiv.id = ''; // Remove the ID so it's no longer the "current" message
+    }
+    currentMessage = '';
+}
+
+function showIndicator(type, text = '') {
+    hideAllIndicators();
+    document.getElementById('streaming-indicators').style.display = 'block';
+    
+    const indicator = document.getElementById(`${type}-indicator`);
+    if (indicator) {
+        indicator.style.display = 'block';
+        if (text && type === 'tool') {
+            document.getElementById('tool-name').textContent = text;
+        } else if (text && type === 'todo') {
+            document.getElementById('todo-status').textContent = text;
+        }
+    }
+    
+    scrollToBottom();
+}
+
+function hideIndicator(type) {
+    const indicator = document.getElementById(`${type}-indicator`);
+    if (indicator) {
+        indicator.style.display = 'none';
+    }
+    
+    // Hide container if no indicators are visible
+    const indicators = document.querySelectorAll('#streaming-indicators > div');
+    const anyVisible = Array.from(indicators).some(div => div.style.display !== 'none');
+    if (!anyVisible) {
+        document.getElementById('streaming-indicators').style.display = 'none';
+    }
+}
+
+function hideAllIndicators() {
+    document.getElementById('streaming-indicators').style.display = 'none';
+    document.getElementById('typing-indicator').style.display = 'none';
+    document.getElementById('tool-indicator').style.display = 'none';
+    document.getElementById('todo-indicator').style.display = 'none';
+}
+
+function updateStreamingStatus(status, color) {
+    const statusElement = document.getElementById('streaming-status');
+    statusElement.textContent = status;
+    statusElement.className = `badge bg-${color} text-white`;
+}
+
+function scrollToBottom() {
+    const container = document.getElementById('chat-container');
+    container.scrollTop = container.scrollHeight;
+}
+
+function addToolUsageIndicator(toolName, success, durationMs) {
+    // Add visual indicator of tool usage to the chat
+    const indicator = document.createElement('div');
+    indicator.className = 'alert alert-info alert-dismissible fade show small py-2';
+    indicator.innerHTML = `
+        <i class="fas fa-tools me-1"></i>
+        Used <strong>${toolName}</strong> tool 
+        ${success ? '<i class="fas fa-check text-success"></i>' : '<i class="fas fa-times text-danger"></i>'}
+        <small class="text-muted">(${durationMs}ms)</small>
+        <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert"></button>
+    `;
+    document.getElementById('messages').appendChild(indicator);
+    scrollToBottom();
+}
+
+// Panel toggles
+function toggleTodos() {
+    const panel = document.getElementById('todos-panel');
+    if (panel.style.display === 'none' || !panel.style.display) {
+        panel.style.display = 'block';
+        refreshTodos();
+    } else {
+        panel.style.display = 'none';
+    }
+}
+
+function toggleToolUsage() {
+    const panel = document.getElementById('tool-usage-panel');
+    if (panel.style.display === 'none' || !panel.style.display) {
+        panel.style.display = 'block';
+        refreshToolUsage();
+    } else {
+        panel.style.display = 'none';
+    }
+}
+
+function refreshTodos() {
+    fetch(`/api/enhanced-chat/{{ chat_session.id }}/todos`)
+        .then(response => response.json())
+        .then(data => {
+            const content = document.getElementById('todos-content');
+            if (data.todos && data.todos.length > 0) {
+                let html = '<div class="list-group list-group-flush">';
+                data.todos.forEach(todo => {
+                    let statusClass = 'secondary';
+                    let statusIcon = 'circle';
+                    
+                    if (todo.status === 'in_progress') {
+                        statusClass = 'warning';
+                        statusIcon = 'spinner fa-spin';
+                    } else if (todo.status === 'completed') {
+                        statusClass = 'success';
+                        statusIcon = 'check-circle';
+                    }
+                    
+                    html += `
+                        <div class="list-group-item py-2">
+                            <i class="fas fa-${statusIcon} me-2 text-${statusClass}"></i>
+                            ${todo.content}
+                            <span class="badge bg-${statusClass} float-end">${todo.status}</span>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                content.innerHTML = html;
+            } else {
+                content.innerHTML = '<div class="text-muted">No todos yet.</div>';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching todos:', error);
+        });
+}
+
+function refreshToolUsage() {
+    fetch(`/api/enhanced-chat/{{ chat_session.id }}/tool-usage`)
+        .then(response => response.json())
+        .then(data => {
+            const content = document.getElementById('tool-usage-content');
+            if (data.statistics && data.statistics.total_tools_used > 0) {
+                const stats = data.statistics;
+                let html = `
+                    <div class="row text-center mb-3">
+                        <div class="col-6">
+                            <h6 class="text-primary">${stats.total_tools_used}</h6>
+                            <small>Tools Used</small>
+                        </div>
+                        <div class="col-6">
+                            <h6 class="text-success">${stats.success_rate.toFixed(1)}%</h6>
+                            <small>Success Rate</small>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Tool Breakdown:</strong>
+                        <div class="mt-1">
+                `;
+                
+                Object.entries(stats.tool_counts).forEach(([tool, count]) => {
+                    html += `<span class="badge bg-primary me-1">${tool}: ${count}</span>`;
+                });
+                
+                html += '</div></div>';
+                content.innerHTML = html;
+            } else {
+                content.innerHTML = '<div class="text-muted">No tools used yet.</div>';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching tool usage:', error);
+        });
+}
+
+function updateTodos(todos) {
+    if (!todos || todos.length === 0) return;
+    
+    const content = document.getElementById('todos-content');
+    let html = '<div class="list-group list-group-flush">';
+    todos.forEach(todo => {
+        let statusClass = 'secondary';
+        let statusIcon = 'circle';
+        
+        if (todo.status === 'in_progress') {
+            statusClass = 'warning';
+            statusIcon = 'spinner fa-spin';
+        } else if (todo.status === 'completed') {
+            statusClass = 'success';
+            statusIcon = 'check-circle';
+        }
+        
+        html += `
+            <div class="list-group-item py-2">
+                <i class="fas fa-${statusIcon} me-2 text-${statusClass}"></i>
+                ${todo.content}
+                <span class="badge bg-${statusClass} float-end">${todo.status}</span>
+            </div>
+        `;
+    });
+    html += '</div>';
+    content.innerHTML = html;
+}
+
+// Complex task helpers
+function insertComplexTask(task) {
+    document.getElementById('message-input').value = task;
+    document.getElementById('message-input').focus();
+}
+
+// Auto-focus and keyboard shortcuts
+document.getElementById('message-input').focus();
+
+document.getElementById('message-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById('enhanced-chat-form').dispatchEvent(new Event('submit'));
+    }
+});
+
+// Initial scroll to bottom
+scrollToBottom();
+</script>
+{% endblock %}
